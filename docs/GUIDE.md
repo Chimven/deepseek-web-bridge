@@ -457,6 +457,31 @@ stream / iterChatEvents                                    # 消费入口
 
 ---
 
+### 9.4 现网验收实录（v0.2.0：四层全链路 PASS）
+
+发布前在本机对着**活桥 + 已装插件**做了全链路实测，四层证据如下，别人复刻时可逐条对照：
+
+1. **桥层**：`curl http://127.0.0.1:8757/health` 返回
+   `{"ok":true,"port":8757,"loggedIn":true,"busy":false,"queueLength":0,"pendingRelays":0,"defaultModel":"deepseek-chat","limits":{"maxInputChars":40000,"maxInputTokens":52000}}`
+   ——登录态有效、队列空、平台口径上限自动读取（4 万字≈5.2 万 token）。
+2. **DSH 宿主层**：`plugin_manager` 插件清单里存在
+   `include:deepseek-web-bridge | @local/deepseek-web-bridge | enabled=true | fiberPhase=active`
+   ——插件已被运行时加载并激活。安装形态是 pnpm 的 `file:` 软链：
+   `C:\Users\<你>\.dsh\profiles\desktop\node_modules\@local\deepseek-web-bridge` 是指向本仓 `dsh-plugin/` 的符号链接，所以**改源码 = 改运行态**（重启 DSH 生效）。
+3. **真实补全层**（适配器 → 活桥 → DeepSeek 页面，一条命令）：
+   `node tools/plugin-iter-test.mjs`，实测输出：
+   `events=208 done=true`
+   `reasoningChars=262 textChars=15`
+   `TEXT "冬日的湖水清冽如镜，薄冰轻覆。"`
+   `estimateTokens(400)= 100 models= deepseek-chat,deepseek-reasoner`
+   `PLUGIN-ITER-PASS`
+   ——思考链与正文都拿到了，两个模型都在目录里。
+4. **干净克隆层**：`git archive v0.2.0` 解到空目录后 `npm test` ALL PASS（34 项断言）、`npm run check` 全过、`node scripts/doctor.mjs` 全 OK（含 Chrome 注册表自发现）。
+
+**唯一需要你在 GUI 点的一下**：Settings → Models 里把 `deepseek-web` provider 的模型勾选启用。
+不启用时会话级授权会直接拒绝，报错原文：`LLM provider "deepseek-web" is not allowed for this Session`。
+这是整条链路上唯一无法由脚本代办的步骤——前三层本仓库已全部自动验收通过。
+
 ## 10. 打包与发布到 GitHub
 
 ### 10.1 打包前自检
