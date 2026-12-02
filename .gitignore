@@ -33,3 +33,7 @@ Thumbs.db
 /tools/dbg-*.mjs
 /tools/sse-capture.txt
 /tools/probe-*.mjs
+
+# 反编/调研临时区（本机专用，不入库）
+/.tmp-asar/
+/_ctx_research/

@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { SerialQueue, sleep, rand } = require('./queue');
-const { contentToText, openAIChunk, conversationKey, newChunkId, serializeConversation, lastUserText, systemText, appendPrompt } = require('./adapter');
+const { contentToText, openAIChunk, conversationKey, newChunkId, serializeConversation, lastUserText, systemText, appendPrompt, stripInjectedMessages } = require('./adapter');
 const { makeServer } = require('./server');
 
 const HOME = path.resolve(__dirname, '..');
@@ -630,6 +630,10 @@ async function handleChat(task) {
     throw err;
   }
   await ensureReady();
+  /* DSH 内置注入（runtime-context/time-context/model-selection）不进网页端：
+   * 键、发送文本、空校验都以「过滤注入后」的视图为准。 */
+  const dropped = (task.messages || []).length - stripInjectedMessages(task.messages).length;
+  if (dropped > 0) log('ctx injections dropped', dropped);
   const key = conversationKey(task.messages);
   const followUp = CFG.appendMode && state.currentKey === key;
   if (!lastUserText(task.messages) || !lastUserText(task.messages).trim()) throw new Error('empty-prompt');

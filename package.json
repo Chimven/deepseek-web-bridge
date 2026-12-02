@@ -1,12 +1,12 @@
 {
   "name": "ds-web-bridge",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": false,
   "description": "DSH x DeepSeek 网页端浏览器会话桥：真实 Chromium 内同源请求，串行随机间隔，不对外封装",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
-    "check": "node --check src/app.js && node --check src/runtime.js && node --check src/engine.js && node --check src/inject.js && node --check src/server.js && node --check src/queue.js && node --check src/adapter.js",
+    "check": "node --check src/app.js && node --check src/runtime.js && node --check src/engine.js && node --check src/inject.js && node --check src/server.js && node --check src/queue.js && node --check src/adapter.js && node tools/check-injection.mjs",
     "test": "node tests/selftest.js",
     "doctor": "node scripts/doctor.mjs",
     "release:pack": "node tools/pack-release.mjs"

@@ -49,7 +49,7 @@ DeepSeek Harness（DSH）Host 插件：把 `deepseek-web` 这个 provider 接入
 | `autostart` | `true` | 桥未运行时自动拉起 |
 | `spawn` | `true` | 是否允许本插件 spawn 桥进程；置 `false` 则只复用已在跑的桥 |
 | `window` | `minimized` | Chrome 窗口形态：`normal\|minimized\|offscreen\|headless`。`minimized` 下桥把窗口最小化，**不抢焦点**；headless 无窗口但更容易被站点风控识别，不建议 |
-| `maxInputChars` | `40000` | 单次输入上限（字）：DeepSeek 网页版单次约 4 万字 ≈ 5.2 万 token（动态调整）。超限直接可读报错，不消耗网页会话。口径=**实际下发内容**：系统指令+末条用户消息（久远历史由网页端会话承载，不计入，0.2.2 起） |
+| `maxInputChars` | `40000` | 单次输入上限（字）：DeepSeek 网页版单次约 4 万字 ≈ 5.2 万 token（动态调整）。超限直接可读报错，不消耗网页会话。口径=**实际下发内容**：系统指令+末条用户消息（久远历史由网页端会话承载，不计入，0.2.2 起；DSH 内置注入 runtime-context/time-context/model-selection 同样不计入，0.2.3 起） |
 
 ## 首次使用
 
@@ -88,6 +88,9 @@ DeepSeek Harness（DSH）Host 插件：把 `deepseek-web` 这个 provider 接入
 - **思考链已透出**：桥把网页端 THINK 片段聚成 OpenAI `reasoning_content` 字段随流返回，
   插件转成 DSH 的 `reasoning-delta`（index=0），正文走 `text-delta`（index=1）。
 - **工具调用不支持**：网页版没有 tools 概念，插件不声明 tool-call 能力。
+- **DSH 内置注入不透传**（0.2.3）：runtime-context/time-context/model-selection 三个内置插件追加的
+  user 消息在这里就被 `stripInjectedMessages` 剔除，不计入输入上限、也不会出现在发往桥的请求里
+  （桥侧同口径再过滤一次）。
 - 卸载/禁用插件或关闭 DSH 时，桥进程会被优雅 kill；若你手动跑过独立桥，
   它会因单实例锁被复用而非双开。**重启桥只杀 node 进程，别把整个任务树 kill 掉**
   （会连带杀掉 Chrome，登录态会话要重来）。杀 node 要用 `taskkill /F <pid>`——

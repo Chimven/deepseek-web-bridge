@@ -132,10 +132,22 @@ API Key  : .data/bridge-info.json 里的 token（固定可用 DS_BRIDGE_TOKEN）
 | 续接（key 不变） | 只发 **末条用户消息**；系统指令变了才追加 `【系统指令更新】` 增量 |
 
 上下文由网页端会话承载（与真人开新聊天的行为一致）；`chat_session_id` / `parent_message_id` 由页面返回，桥只透传维护。
+键只取**首条真实用户消息**：DSH 内置注入消息一律先剔除再哈希（0.2.3），否则每轮快照都会把会话键顶漂。
 系统指令刻意不进 key：DSH 的 runtime-context/time-context 每轮都变，进键会让“续接”失效、每轮全量重发
 （v0.2.1 实测：16 万字历史折叠把输入顶到单次上限 4 万字，报 input-too-large）。
 
 兜底：`DS_BRIDGE_MODE=serialize` 改成“每次整段历史折叠成一条 prompt”（仅限小会话/排障）。
+
+### DSH 内置注入不上网页端（0.2.3）
+
+DSH 有三个内置插件会往每条请求的 `messages` 尾部追加 user 消息（runtime-context 会话快照 /
+time-context 时间戳 / model-selection 换模型提示）。网页版会话不认这些快照，发了只会把
+`lastUserText` 带偏、让 `conversationKey` 每轮漂移、并挤占输入上限口径。
+
+桥与插件两侧各有一套自包含的 `isInjectedContext`/`stripInjectedMessages`：先按 `source.kind`
+命中，丢失 kind 时按文本特征兜底。`serializeConversation`/`lastUserText`/`conversationKey`/
+插件 `checkInputSize` 全部改用过滤后的视图；桥日志会打 `ctx injections dropped N`。
+自检 `node tools/check-injection.mjs`；关过滤设 `DS_BRIDGE_DROP_CTX=0`。详见 [docs/GUIDE.md](docs/GUIDE.md) 第 13 章。
 
 ## 后台运行（Chrome 转后台）
 
