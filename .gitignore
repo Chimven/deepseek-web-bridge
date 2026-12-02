@@ -1,0 +1,35 @@
+# 本机运行产物（永不入库）
+.data/
+logs/
+gens/
+dist/
+node_modules/
+.npm-cache/
+.electron-cache/
+bridge.log
+bridge.pid
+ds-bridge.log
+smoke.out
+*.log
+!.gitkeep
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 压缩包
+*.zip
+
+# 开发期痕迹：本机补丁脚本/一次性探针/归档调查，不进公开仓库
+/tools/archive/
+/tools/patch-*.js
+/tools/pack-*.js
+!/tools/pack-release.mjs
+/tools/pack-sanitize-tokens*.js
+/tools/pack-final-cleanup.js
+/tools/list-zip.mjs
+/tools/dbg-*.mjs
+/tools/sse-capture.txt
+/tools/probe-*.mjs

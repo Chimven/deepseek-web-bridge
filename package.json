@@ -1,0 +1,51 @@
+{
+  "name": "ds-web-bridge",
+  "version": "0.2.0",
+  "private": false,
+  "description": "DSH x DeepSeek 网页端浏览器会话桥：真实 Chromium 内同源请求，串行随机间隔，不对外封装",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "check": "node --check src/app.js && node --check src/runtime.js && node --check src/engine.js && node --check src/inject.js && node --check src/server.js && node --check src/queue.js && node --check src/adapter.js",
+    "test": "node tests/selftest.js",
+    "doctor": "node scripts/doctor.mjs",
+    "release:pack": "node tools/pack-release.mjs"
+  },
+  "dependencies": {},
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "src/**/*.js",
+    "dsh-plugin/**/*.js",
+    "dsh-plugin/**/*.yml",
+    "dsh-plugin/**/*.svg",
+    "dsh-plugin/**/*.md",
+    "dsh-plugin/locale/**",
+    "dsh-plugin/docs/**",
+    "scripts/**/*.mjs",
+    "tests/**/*.js",
+    "tests/**/*.mjs",
+    "tools/start-bridge.mjs",
+    "tools/verify.mjs",
+    "tools/e2e-check.mjs",
+    "tools/test-input-limit.mjs",
+    "README.md",
+    "LICENSE",
+    "run-bridge.mjs"
+  ],
+  "keywords": [
+    "deepseek",
+    "chatgpt-alternative",
+    "browser-automation",
+    "cdp",
+    "deepseek-harness",
+    "reverse-proxy",
+    "local-bridge"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<你的 GitHub 用户名>/deepseek-web-bridge.git"
+  }
+}

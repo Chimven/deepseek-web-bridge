@@ -1,0 +1,12 @@
+- insert:
+    - id: deepseek-web-bridge
+      name: '@local/deepseek-web-bridge'
+      inject:
+        - llm
+      config:
+        port: 8757
+        token: deepseek-web-bridge-local
+        autostart: true
+        spawn: true
+        window: minimized      # Chrome 窗口模式：normal | minimized(默认) | offscreen | headless
+        maxInputChars: 40000   # 网页版单次输入上限（字，平台口径约4万字≈5.2万token、动态调整）

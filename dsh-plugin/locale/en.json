@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSeek Web Bridge",
+    "description": "Use DeepSeek's web models through a real browser engine: chat.deepseek.com requests (login, token rotation, PoW, TLS) are made by the page itself; this plugin only bridges DSH to the local bridge."
+  }
+}

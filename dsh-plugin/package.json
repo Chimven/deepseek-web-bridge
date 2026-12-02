@@ -1,0 +1,32 @@
+{
+  "name": "@local/deepseek-web-bridge",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "在 DeepSeek Harness 中以真实浏览器引擎反代 chat.deepseek.com 的网页模型（认证/PoW/TLS 全部由页面自身完成，不易封号）",
+  "license": "MIT",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "docs",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<你的 GitHub 用户名>/deepseek-web-bridge.git"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DeepSeek 网页版反代桥",
+    "description": "用真实浏览器引擎反代 chat.deepseek.com：登录态、token 轮转、PoW、TLS 指纹全部由页面自身完成，本插件只把 DSH 桥接到本地桥应用，最大限度降低封号风险。"
+  }
+}
