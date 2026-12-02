@@ -45,6 +45,7 @@ const INCLUDE = [
   'tools/verify.mjs',
   'tools/e2e-check.mjs',
   'tools/test-input-limit.mjs',
+  'tools/check-injection.mjs',
   'scripts/',
 ];
 

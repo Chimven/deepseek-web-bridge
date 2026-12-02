@@ -19,7 +19,7 @@ function contentToText(content) {
 }
 
 /* ---------------- DSH 内置上下文注入识别 ----------------
- * 三个内置插件会在每条请求消息尾部追加 user 角色的注入消息（app.asar 反编实证：
+ * 三个内置插件会在每条请求消息尾部追加 user 角色的注入消息（解包 DSH 安装包后实证：
  *  - dsh-agent-loop/src/runtime-context.ts  → <system-reminder>…当前会话信息…</system-reminder>
  *  - @deepseek-ai/dsh-time-context/src/index.ts → Time sampled while preparing turn N, step M: …
  *  - dsh-agent/src/model-selection.ts     → [model changed: assistant turns above this point …]

@@ -18,7 +18,7 @@ const adapter = require(path.join(ROOT, 'src/adapter.js'));
 const SAMPLES = [
   // 命中：三种 DSH 内置注入（kind 与文本双通道各测），含数组分段 content 与 assistant 侧
   { name: 'runtime-snapshot(kind)', hit: true, m: { source: { kind: 'runtime-context' }, role: 'user', content: '<system-reminder>\nThe following information describes your current session. It replaces earlier versions.\n\nCurrent runtime context: none.\n</system-reminder>' } },
-  { name: 'runtime-snapshot(text)', hit: true, m: { role: 'user', content: '<system-reminder>\nThe following information describes your current session. It replaces earlier versions.\n\nCurrent runtime context: cwd=D:\\x\n</system-reminder>' } },
+  { name: 'runtime-snapshot(text)', hit: true, m: { role: 'user', content: '<system-reminder>\nThe following information describes your current session. It replaces earlier versions.\n\nCurrent runtime context: cwd=/work/demo\n</system-reminder>' } },
   { name: 'runtime-cleared(text)', hit: true, m: { role: 'user', content: '<system-reminder>\nCurrent runtime context: none. Earlier runtime-context snapshots no longer apply.\n</system-reminder>' } },
   { name: 'time-context(kind)', hit: true, m: { source: { kind: 'time-context' }, role: 'user', content: 'Time sampled while preparing turn 22, step 112: 2026-12-02T20:10:10+08:00[Asia/Shanghai]' } },
   { name: 'time-context(text)', hit: true, m: { role: 'user', content: 'Time sampled while preparing turn 7, step 3: 2026-12-01T09:00:00+08:00[Asia/Shanghai]\nElapsed since the preceding step context: 1m 02s.' } },

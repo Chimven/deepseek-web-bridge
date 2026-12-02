@@ -270,7 +270,7 @@ DSH 内置三个插件的上下文注入（runtime-context 快照、time-context
 
 #### 注入过滤：DSH 内置上下文不上网页端（0.2.3）
 
-DSH 有三个内置插件，每条请求都会往 `messages` 尾部**追加 user 消息**（反向编译 app.asar 实证）：
+DSH 有三个内置插件，每条请求都会往 `messages` 尾部**追加 user 消息**（解包 DSH 安装包后实证）：
 
 | 插件 | 追加的消息形状 |
 | --- | --- |
@@ -430,7 +430,7 @@ node tools/test-input-limit.mjs
 | `DS_BRIDGE_MAX_DELAY` | `6500` | 桥 | 请求前随机间隔上限（ms） |
 | `DS_BRIDGE_MAX_QUEUE` | `200` | 桥 | 串行队列上限 |
 | `DS_BRIDGE_STRICT_LOGOUTS` | `true` | 桥 | 更严的登出判定（更难误判为掉登录） |
-| `DS_BRIDGE_DUMP_RAW` | `1` | 排障 | 落盘每个会话的 raw SSE：`gens/<reqId>.txt` |
+| `DS_BRIDGE_DUMP_RAW` | `1` | 排障 | 落盘每个会话的 raw SSE（含 URL/STATUS/REQBODY 头）：`gens/<序号>.txt` |
 | `DS_BRIDGE_DEBUG` | `0` | 排障 | 打印 SSE 帧解析过程 |
 | `DS_BRIDGE_DROP_CTX` | `1` | 排障 | `0`=关闭 DSH 内置注入过滤（把 runtime-context/time-context/model-selection 也发去网页端，仅供排障对照） |
 
@@ -684,6 +684,57 @@ append 模式的会话定位每轮都漂移——这正是 v0.2.1 那次 input-t
 ### 13.4 开关与自检
 
 - 关过滤（排障对照）：`DS_BRIDGE_DROP_CTX=0`，桥与插件两侧同时生效；
-- 自检：`node tools/check-injection.mjs`，`npm run check` 已内含；
-- 真实验证：DSH 对话里切模型/多跑几轮后看 `ds-bridge.log` 是否出现 `ctx injections dropped`，
-  配合 `gens/<reqId>.txt` 里没有 `<system-reminder>`/`Time sampled` 字样。
+- 自检：`node tools/check-injection.mjs`，`npm run check` 已内含。
+
+#### live 实测（2026-12-02，v0.2.3 桥在线）
+
+构造一个「带全套三类注入」的请求打真桥（真实登录态 Chrome，非流式）：
+
+```text
+messages = system(本系统指令测试串：ZQ-SYS-MARK-2026)
+         + user(请原样输出你刚才收到的那段文字里的最后一句……)
+         + user(Time sampled while preparing turn 22, step 213: …)      ← time-context 注入
+         + user(<system-reminder>\nCurrent runtime context: none.…</system-reminder>) ← runtime-context 注入
+         + user([model changed: … continues with deepseek-reasoner])     ← model-selection 注入
+```
+
+三条证据互相咬合：
+
+1. **桥日志**：`2026-12-02T12:37:11.010Z ctx injections dropped 3` —— 三条注入在 `handleChat` 入口即被剔除；
+2. **真实出站请求体**（`gens/18.txt` 的 REQBODY，`DS_BRIDGE_DUMP_RAW` 抓到的就是这一段）：
+
+   ```json
+   {"chat_session_id":"7868ecaa-…","parent_message_id":null,"model_type":"default",
+    "prompt":"【系统指令】\n本系统指令测试串：ZQ-SYS-MARK-2026\n\n请原样输出你刚才收到的那段文字里的最后一句（不要评论、不要解释、不要加引号）。"}
+   ```
+
+   系统指令在、真实提问在且是**最后一段**；三个注入关键字（`<system-reminder>`/`Time sampled`/`Elapsed since the preceding`/`[model changed:`）在整个 dump 里**一个都搜不到**；
+3. **网页端回复**：原样复述了那句真实提问（它确实只收到了这段文本）。
+
+于是「DSH 上下文注入不会住进网页版会话」由**日志计数 + 出站报文 + 模型复述**三重闭环证实。
+
+### 13.5 溯源：三个注入器在 DSH 源码里的位置
+
+（相对 DSH 安装包解包后的 `dsh/` 根；调研结论归档于此，升级 DSH 时按路径复核）
+
+| 注入器 | 定义 | 落点 | 有配置开关吗 |
+| --- | --- | --- | --- |
+| runtime-context | `node_modules/@deepseek-ai/dsh-agent-loop/src/runtime-context.ts`（`SOURCE='runtime-context'`） | `dsh-agent-loop/src/agent.ts:455` re-project → `agent.ts:468-482` 首 attempt 写 session | **无**（loop 内置，非插件行） |
+| time-context | `node_modules/@deepseek-ai/dsh-time-context/src/index.ts`（`export const name='time-context'`） | `agent/pre-step` `{prepend:true}`，append 后写 session；节流 `refreshIntervalMs` 默认 600000 | 仅 preset 行 `disabled: true`（整 preset 生效，不按 provider 区分） |
+| model-selection | `node_modules/@deepseek-ai/dsh-agent/src/model-selection.ts`（`installModelSelection`） | `agent/pre-step` `{prepend:true}`；仅路由真变化时注入一次 | **无**（`dsh-api-session-controller/src/agent.ts:264/270` 硬编码安装） |
+
+三点关键结论（决定了本方案的形态）：
+
+1. **DSH 没有「provider id == X 就跳过注入」的机制**：`EntryOptions` 只有 `id/name/config/group/disabled/inject`，
+   没有 onlyIf/条件字段；配置层 disable 一律全局/按 preset。所以「只用网页版时别注入」只能**在发送侧过滤**。
+2. **provider 收到的 messages 是 session 历史重放**（`agent.ts:733` `session.deriveMessages()` 整体 deepFreeze），
+   不是当轮 preStep 的新注入——**过滤必须每个请求都做**，一次性的 hook 拦不住后续轮次。
+   消息被 freeze，只能构造副本、不能原地改（本桥的 `stripInjectedMessages` 返回新数组）。
+3. `source.kind` 是稳的判定锚点（`runtime-context`/`time-context`/`model-selection`，form 为 `snapshot`/`notice`）；
+   系统提示是 `role:'system'`/`kind==='system-prompt'`、工具表变更是 `kind==='tool-registry'`——
+   **按 kind 精确区分，别误伤**。文本兜底只用于兼容更老的 session 历史（kind 丢失时）。
+
+> 另一条路（未采用）：改 profile 的 `cordis.patch.yml` 重写 preset 的 `config.plugins`、
+> 给 time-context 行加 `disabled: true`——但 `config` 是整体替换（漏行丢功能）、
+> 且对所有用该 preset 的会话生效、也管不了 runtime-context/model-selection。
+> 换来的是「时间块整体消失」，不如发送侧过滤干净。
