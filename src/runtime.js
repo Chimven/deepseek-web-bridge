@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { SerialQueue, sleep, rand } = require('./queue');
-const { contentToText, openAIChunk, conversationKey, newChunkId, serializeConversation, lastUserText } = require('./adapter');
+const { contentToText, openAIChunk, conversationKey, newChunkId, serializeConversation, lastUserText, systemText, appendPrompt } = require('./adapter');
 const { makeServer } = require('./server');
 
 const HOME = path.resolve(__dirname, '..');
@@ -73,6 +73,7 @@ const state = {
   lastModel: process.env.DS_BRIDGE_MODEL || 'deepseek-chat',
   thinkingOn: null,
   currentKey: null,
+  currentSys: '',
   captureArmed: false,
   captured: [],
   learned: [],
@@ -633,9 +634,18 @@ async function handleChat(task) {
   const followUp = CFG.appendMode && state.currentKey === key;
   if (!lastUserText(task.messages) || !lastUserText(task.messages).trim()) throw new Error('empty-prompt');
   const wantThink = /reason|r1|think/i.test(String(task.model || state.lastModel));
+  /* 发送内容：serialize 模式整段折叠（仅限小会话）；append 模式永不重发历史——
+   * 冷启动发「系统指令+末条消息」，续接只发末条，系统指令有变才带增量。 */
+  const sysNow = systemText(task.messages);
+  const composeText = () => {
+    if (!CFG.appendMode) return serializeConversation(task.messages);
+    if (!followUp) return appendPrompt(task.messages);
+    if (sysNow && sysNow !== state.currentSys) return '【系统指令更新】\n' + sysNow + '\n\n' + lastUserText(task.messages);
+    return lastUserText(task.messages);
+  };
   let lastErr = 'unknown';
   for (let attempt = 0; attempt < 2; attempt++) {
-    const text = followUp && attempt === 0 ? lastUserText(task.messages) : serializeConversation(task.messages);
+    const text = composeText();
     const over = checkInputSize(text);
     if (over) {
       const err = new Error(over);
@@ -652,6 +662,7 @@ async function handleChat(task) {
       await sleep(rand(600, 1400));
     }
     state.currentKey = key;
+    state.currentSys = sysNow;
     await setThinkingIfNeeded(wantThink);
     let gen;
     try {

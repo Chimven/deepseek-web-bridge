@@ -124,12 +124,18 @@ API Key  : .data/bridge-info.json 里的 token（固定可用 DS_BRIDGE_TOKEN）
 
 ## 会话路由（默认 append 模式）
 
-`conversationKey = sha256(系统指令 + 首条用户消息)`：同一个 DSH 对话多轮下来 key 不变 →
-只把**最后一条用户消息**发给网页端（网页端自带历史，多轮上下文由页面自己记住）；
-换了对话（key 变）→ 先点“开启新对话”再发，避免上下文串台。系统指令只在**首条**随 prompt 下发
-（web 端没有独立 system 通道）。
+`conversationKey = sha256(首条用户消息)`：同一个 DSH 对话多轮下来 key 不变 → **永不重发历史**：
 
-兜底：`DS_BRIDGE_MODE=serialize` 改成“每次整段历史折叠成一条 prompt”。
+| 场景 | 实际下发（v0.2.2 起） |
+| --- | --- |
+| 冷启动（key 变/新桥） | 先点“开启新对话”，发 **【系统指令】（若有）+ 末条用户消息** |
+| 续接（key 不变） | 只发 **末条用户消息**；系统指令变了才追加 `【系统指令更新】` 增量 |
+
+上下文由网页端会话承载（与真人开新聊天的行为一致）；`chat_session_id` / `parent_message_id` 由页面返回，桥只透传维护。
+系统指令刻意不进 key：DSH 的 runtime-context/time-context 每轮都变，进键会让“续接”失效、每轮全量重发
+（v0.2.1 实测：16 万字历史折叠把输入顶到单次上限 4 万字，报 input-too-large）。
+
+兜底：`DS_BRIDGE_MODE=serialize` 改成“每次整段历史折叠成一条 prompt”（仅限小会话/排障）。
 
 ## 后台运行（Chrome 转后台）
 

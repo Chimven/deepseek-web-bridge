@@ -37,6 +37,17 @@ function eq(name, a, b) {
   ok('conversationKey differs', A.conversationKey(msgs) !== A.conversationKey([
     { role: 'user', content: '别的对话' },
   ]));
+  /* v0.2.2：system 漂移不进键（runtime-context/time-context 每轮都变，进键=续接失效+全量重发） */
+  ok('conversationKey ignores system drift', A.conversationKey(msgs) === A.conversationKey([
+    { role: 'system', content: '每轮都变的 runtime-context 2026-12-02T18:00+0800' },
+    ...msgs,
+  ]));
+  /* v0.2.2：append 模式永不重发历史——冷启动只发系统指令+末条 */
+  const ap = A.appendPrompt(msgs);
+  ok('appendPrompt=sys+末条', ap === '【系统指令】\nbe nice\n\n第二问', JSON.stringify(ap));
+  ok('appendPrompt 冷启动不带历史', !ap.includes('第一答') && !ap.includes('第一问'), JSON.stringify(ap));
+  ok('appendPrompt 无系统指令', A.appendPrompt([{ role: 'user', content: 'q' }]) === 'q');
+  ok('systemText 拼接', A.systemText(msgs) === 'be nice', A.systemText(msgs));
 
   /* DeepSeek 风格 SSE（openai 形状） */
   const sse1 =

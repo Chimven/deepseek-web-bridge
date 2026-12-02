@@ -1,6 +1,6 @@
 {
   "name": "ds-web-bridge",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": false,
   "description": "DSH x DeepSeek 网页端浏览器会话桥：真实 Chromium 内同源请求，串行随机间隔，不对外封装",
   "main": "src/app.js",

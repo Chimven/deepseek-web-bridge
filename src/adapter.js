@@ -45,15 +45,29 @@ function lastUserText(messages) {
   return '';
 }
 
-/* 会话键：系统指令 + 首条用户消息 的哈希。
- * DSH 同对话多轮中 messages 递增但首条不变 → 键稳定 → 映射到同一个网页端会话。 */
-function conversationKey(messages) {
-  const first = messages.find((m) => m.role === 'user');
-  const sys = messages
+/* 系统指令拼接（与 serializeConversation 的【系统指令】段同源） */
+function systemText(messages) {
+  return messages
     .filter((m) => m.role === 'system')
     .map((m) => contentToText(m.content))
+    .filter(Boolean)
     .join('\n');
-  const basis = sys + '\u0000' + contentToText((first && first.content) || '');
+}
+
+/* 追加模式冷启动 prompt：系统指令（若有）+ 末条用户消息。
+ * 历史一律不上传——上下文由网页端会话承载（与真人开新聊天的行为一致）。 */
+function appendPrompt(messages) {
+  const sys = systemText(messages);
+  return (sys ? '【系统指令】\n' + sys + '\n\n' : '') + lastUserText(messages);
+}
+
+/* 会话键：只取首条用户消息 的哈希。
+ * DSH 同对话多轮中 messages 递增但首条不变 → 键稳定 → 映射到同一个网页端会话。
+ * 系统指令刻意不计入：runtime-context/time-context 每轮都不同，纳入键会让「续接」
+ * 永远失效、每轮都重发全量历史（v0.2.1 实测：316555 字折叠触发 input-too-large）。 */
+function conversationKey(messages) {
+  const first = messages.find((m) => m.role === 'user');
+  const basis = contentToText((first && first.content) || '');
   return crypto.createHash('sha256').update(basis).digest('hex').slice(0, 16);
 }
 
@@ -174,6 +188,8 @@ module.exports = {
   contentToText,
   serializeConversation,
   lastUserText,
+  systemText,
+  appendPrompt,
   conversationKey,
   parseEvent,
   openAIChunk,

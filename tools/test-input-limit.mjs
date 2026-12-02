@@ -25,9 +25,14 @@ ok('A2 40000 字放行', threw === null, threw && threw.message);
 threw = null; try { a.checkInputSize(mk(40001)); } catch (e) { threw = e; }
 ok('A3 40001 字拒绝', !!threw && /输入超长/.test(threw.message), threw && threw.message.slice(0, 80));
 ok('A3b 错误信息含上限与实测值', !!threw && threw.message.includes('40000') && threw.message.includes('40001'));
-// 多消息累加
+/* v0.2.2：口径=实际上网内容=system 拼接 + 末条用户消息；久远历史不上传、不计入 */
 threw = null; try { a.checkInputSize([{ role: 'user', content: 'x'.repeat(30000) }, { role: 'user', content: 'x'.repeat(10001) }]); } catch (e) { threw = e; }
-ok('A4 多消息累加后拒绝', !!threw);
+ok('A4 大历史+小末条 放行', threw === null, threw && threw.message.slice(0, 80));
+threw = null; try { a.checkInputSize([{ role: 'system', content: 's'.repeat(45000) }, { role: 'user', content: 'hi' }]); } catch (e) { threw = e; }
+ok('A4b 超大系统指令拒绝', !!threw && threw.message.includes('本次提交'), threw && threw.message.slice(0, 90));
+ok('A4c 文案含口径说明', !!threw && threw.message.includes('历史由网页端会话承载'));
+threw = null; try { a.checkInputSize(mk(50000)); } catch (e) { threw = e; }
+ok('A4d 50000 字末条拒绝', !!threw && threw.message.includes('本次提交 50000'), threw && threw.message.slice(0, 90));
 // 自定义上限
 const b = new WebBridgeAdapter({ port: 1, token: 'x', maxInputChars: 10 });
 threw = null; try { b.checkInputSize(mk(11)); } catch (e) { threw = e; }

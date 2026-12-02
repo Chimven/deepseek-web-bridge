@@ -355,15 +355,20 @@ export class WebBridgeAdapter {
   }
 
   /* 单次输入上限 fail-fast：网页版口径约 4 万字（动态）。桥侧同样会校验（413），
-   * 这里提前拦，省掉一次串行队列等待 + 网页会话消耗，错误信息也更直接。 */
+   * 这里提前拦，省掉一次串行队列等待 + 网页会话消耗，错误信息也更直接。
+   * 口径=实际上网页端的那条消息：系统指令 + 末条用户消息（append 模式，0.2.2 起）。
+   * 久远历史不再重发——由网页端会话承载，因此不计入本上限。 */
   checkInputSize(messages) {
-    const chars = messages.reduce((n, m) => n + String((m && m.content) || '').length, 0);
+    const sys = messages.filter((m) => m && m.role === 'system').map((m) => String((m && m.content) || ''));
+    const lastUser = [...messages].reverse().find((m) => m && m.role === 'user');
+    const wire = (sys.length ? sys.join('\n') + '\n' : '') + String((lastUser && lastUser.content) || '');
+    const chars = wire.length;
     if (this.maxInputChars > 0 && chars > this.maxInputChars) {
       const est = Math.round(chars / 1.3);
       throw new Error(
         'deepseek-web 输入超长：网页版单次输入上限约 ' + this.maxInputChars + ' 字（约 ' +
-          Math.round(this.maxInputChars * 1.3) + ' token，动态调整），本次 ' + chars + ' 字（约 ' + est +
-          ' token）。请压缩或拆分后重试；如需放宽上限可改插件配置 maxInputChars'
+          Math.round(this.maxInputChars * 1.3) + ' token，动态调整），本次提交 ' + chars + ' 字（约 ' + est +
+          ' token，系统指令+末条消息口径，历史由网页端会话承载）。请压缩或拆分后重试；如需放宽上限可改插件配置 maxInputChars'
       );
     }
   }

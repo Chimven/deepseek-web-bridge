@@ -247,15 +247,21 @@ data: {"p":"response","o":"BATCH","v":[...]}               # 收尾统计
 
 ### Step 8：会话路由（append 模式）
 
-默认 `DS_BRIDGE_MODE=append`：只发送**最后一条用户消息**（页面自己记忆上下文），
-而不是把整段历史序列化后重放（那会瞬间把输入顶到单次上限，也更容易被识别为脚本行为）。
+默认 `DS_BRIDGE_MODE=append`：**永不重发历史**——冷启动只发「系统指令+末条用户消息」，续接只发末条
+（页面自己记忆上下文），而不是把整段历史序列化后重放（那会瞬间把输入顶到单次上限，也更容易被识别为脚本行为）。
 
 ```text
-append   : followUp ? lastUserText : serializeConversation(...)   # 默认
-serialize: 每次都全量序列化（排障用）
+append   : followUp ? lastUserText(+【系统指令更新】增量) : appendPrompt(系统指令+末条)   # 默认，永不重发历史
+serialize: 每次都全量序列化（排障用，仅限小会话）
 ```
 
 配套：`chat_session_id` / `parent_message_id` 由页面返回，桥只透传维护。
+
+实测证据（2026-12-02，真 Chrome + 真登录态两轮）：冷启动 wire = `【系统指令】\nbe nice\n\n记住这个数字：42…`；
+续接 wire = `那个数字是多少？只回答数字。`（历史一条不带），回复 `42` ⇒ 页面会话连续。
+
+单次输入上限的守卫口径随之改为**实际下发内容**（系统指令+末条消息）：久远历史不上传也不计数；
+插件侧（fail-fast 省一次队列等待）与桥侧（413）现在同口径。
 
 ### Step 9：输入上限（对齐平台口径）
 
@@ -388,7 +394,7 @@ node tools/test-input-limit.mjs
 | `DS_BRIDGE_PORT` | `8757` | 桥 | 本地 HTTP 桥端口 |
 | `DS_BRIDGE_TOKEN` | 随机 18 字节 | 桥 | 本地 Bearer；写死便于插件复用；落盘 `.data/bridge-info.json`。**插件每次请求现读落盘值（0.2.1 起），随机 token 下也能自动跟随** |
 | `DS_BRIDGE_URL` | `https://chat.deepseek.com/` | 桥 | 目标站点 |
-| `DS_BRIDGE_MODE` | `append` | 桥 | 会话路由：`append`（只发末条，推荐）/ `serialize` |
+| `DS_BRIDGE_MODE` | `append` | 桥 | 会话路由：`append`（永不重发历史：冷启动=系统指令+末条，续接=末条，推荐）/ `serialize`（整段折叠，仅限小会话） |
 | `DS_BRIDGE_MAX_INPUT_CHARS` | `40000` | 桥 | 单次输入上限（字） |
 | `DS_BRIDGE_MAX_INPUT_TOKENS` | `52000` | 桥 | 单次输入上限（token，按 1 字≈1/1.3 token 折算） |
 | `DS_BRIDGE_MIN_DELAY` | `2200` | 桥 | 请求前随机间隔下限（ms） |
@@ -550,7 +556,7 @@ Node 走 DSH 自带 runtime/系统安装/PATH；profile、token、日志按仓�
 | 桥重启后又 403 | profile 没带过去 | 用 tools/start-bridge.mjs，只杀 node 不整起 Chrome |
 | 虚拟列表查不到回复 | DSH SPA 只 hydrate 自己开的会话 | **已知事实**，判定以桥 SSE/dump 为准 |
 | verify 报 probe-empty | 探针装晚了（页面在装之前已建连）或 IIFE 直写失败 | 用数组 join 分段安装；装完再发请求 |
-| 超长输入报错 | 就是平台上限在拦 | 拆多轮；maxInputChars 不是越大越好 |
+| 超长输入报错 input-too-large | 网页版单次上限约 4 万字在拦；**守卫只计系统指令+末条消息**（0.2.2 起，久远历史不上传也不计数） | 大末条=拆分/摘要；历史长=正常，页面会话承载不计数；仍报错=末条本身就超，拆成多轮；serialize 模式才会整段顶爆，改回 append |
 
 ### 11.2 版本/生命周期三条硬规矩
 

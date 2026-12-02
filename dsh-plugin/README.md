@@ -49,7 +49,7 @@ DeepSeek Harness（DSH）Host 插件：把 `deepseek-web` 这个 provider 接入
 | `autostart` | `true` | 桥未运行时自动拉起 |
 | `spawn` | `true` | 是否允许本插件 spawn 桥进程；置 `false` 则只复用已在跑的桥 |
 | `window` | `minimized` | Chrome 窗口形态：`normal\|minimized\|offscreen\|headless`。`minimized` 下桥把窗口最小化，**不抢焦点**；headless 无窗口但更容易被站点风控识别，不建议 |
-| `maxInputChars` | `40000` | 单次输入上限（字）：DeepSeek 网页版单次约 4 万字 ≈ 5.2 万 token（动态调整）。超限直接可读报错，不消耗网页会话 |
+| `maxInputChars` | `40000` | 单次输入上限（字）：DeepSeek 网页版单次约 4 万字 ≈ 5.2 万 token（动态调整）。超限直接可读报错，不消耗网页会话。口径=**实际下发内容**：系统指令+末条用户消息（久远历史由网页端会话承载，不计入，0.2.2 起） |
 
 ## 首次使用
 
