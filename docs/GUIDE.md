@@ -386,7 +386,7 @@ node tools/test-input-limit.mjs
 | `DS_BRIDGE_CDP_PORT` | `9229` | 引擎 | CDP 端口，只绑回环 |
 | `DS_BRIDGE_BROWSER` | 自动发现 | 引擎 | 显式指定浏览器可执行文件（路径含空格无需引号，直接写完整路径） |
 | `DS_BRIDGE_PORT` | `8757` | 桥 | 本地 HTTP 桥端口 |
-| `DS_BRIDGE_TOKEN` | 随机 18 字节 | 桥 | 本地 Bearer；写死便于插件复用；落盘 `.data/bridge-info.json` 便于插件读取 |
+| `DS_BRIDGE_TOKEN` | 随机 18 字节 | 桥 | 本地 Bearer；写死便于插件复用；落盘 `.data/bridge-info.json`。**插件每次请求现读落盘值（0.2.1 起），随机 token 下也能自动跟随** |
 | `DS_BRIDGE_URL` | `https://chat.deepseek.com/` | 桥 | 目标站点 |
 | `DS_BRIDGE_MODE` | `append` | 桥 | 会话路由：`append`（只发末条，推荐）/ `serialize` |
 | `DS_BRIDGE_MAX_INPUT_CHARS` | `40000` | 桥 | 单次输入上限（字） |
@@ -543,7 +543,7 @@ Node 走 DSH 自带 runtime/系统安装/PATH；profile、token、日志按仓�
 | 症状 | 90% 原因 | 处理 |
 | --- | --- | --- |
 | DSH 模型选择器里没有 provider | 插件 resumeModel/prepareCall 抛异常（整组被吞） | 重启 DSH；失败时逐项查 LlmAdapter 契约 |
-| 401 Unauthorized | 桥换了随机 token、插件没重读 | 重启桥（token 落盘）或重启 DSH |
+| HTTP 401 invalid bearer token | 桥随机 token 与插件静态 token 不一致；0.2.1 前插件只在加载时读一次，旧值缓存到 DSH 退出 | 0.2.1 起插件每次请求现读 `.data/bridge-info.json`，外部重启桥即可自愈；旧版插件需重启 DSH |
 | 响应只有 "OK" | 用了 genStart 抢先返回 | 别在 /login 阶段用 genStart；看 /health |
 | 思维链为空 | 站点没开思考，或 reasoning_content 键没识别 | 确认模型走 deepseek-reasoner（自动开 THINK） |
 | 页面有回复但桥没收到 | 响应被别的 handler 消费 | 看 .data/output/raw；读 gens dump 按 mtime |

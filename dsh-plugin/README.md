@@ -45,9 +45,11 @@ DeepSeek Harness（DSH）Host 插件：把 `deepseek-web` 这个 provider 接入
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
 | `port` | `8757` | 本地桥监听端口（只绑 127.0.0.1） |
-| `token` | `deepseek-web-bridge-local` | 桥的 Bearer 令牌。**未填时插件会读仓库根 `.data/bridge-info.json` 里的 token 兜底**，所以和随机 token 的独立桥也能配 |
+| `token` | `deepseek-web-bridge-local` | 桥的 Bearer 令牌。**优先取桥每次落盘的随机 token**（每次请求现读 `<仓库>/.data/bridge-info.json`，桥外部换了 token 也自动跟随）；只有读不到落盘文件时才回退到本静态值，所以和随机 token 的独立桥也能配。0.2.1 起修复了“静态 token 优先导致 401 invalid bearer token”的问题 |
 | `autostart` | `true` | 桥未运行时自动拉起 |
 | `spawn` | `true` | 是否允许本插件 spawn 桥进程；置 `false` 则只复用已在跑的桥 |
+| `window` | `minimized` | Chrome 窗口形态：`normal\|minimized\|offscreen\|headless`。`minimized` 下桥把窗口最小化，**不抢焦点**；headless 无窗口但更容易被站点风控识别，不建议 |
+| `maxInputChars` | `40000` | 单次输入上限（字）：DeepSeek 网页版单次约 4 万字 ≈ 5.2 万 token（动态调整）。超限直接可读报错，不消耗网页会话 |
 
 ## 首次使用
 

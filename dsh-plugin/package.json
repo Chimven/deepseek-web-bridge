@@ -1,6 +1,6 @@
 {
   "name": "@local/deepseek-web-bridge",
-  "version": "1.0.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "在 DeepSeek Harness 中以真实浏览器引擎反代 chat.deepseek.com 的网页模型（认证/PoW/TLS 全部由页面自身完成，不易封号）",
   "license": "MIT",

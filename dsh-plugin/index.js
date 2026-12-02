@@ -58,7 +58,8 @@ function logger(ctx, level, ...args) {
   } catch (e) {}
 }
 
-/** 桥自己随机生成 token 并落盘到 .data/bridge-info.json；插件未显式配置时读它。 */
+/** 读桥落盘的随机 token（.data/bridge-info.json）。
+ *  优先级：随机 token（每次请求现读，桥重启换了也不需重启 DSH） > 插件静态配置 token > 默认字面量。 */
 function readBridgeToken() {
   try {
     const p = path.join(PROJECT_ROOT, '.data', 'bridge-info.json');
@@ -274,10 +275,15 @@ async function startBridge(ctx, opts) {
 export class WebBridgeAdapter {
   constructor(opts) {
     this.port = opts.port;
-    this.token = opts.token;
+    this.staticToken = opts.token || '';
     this.maxInputChars = Number(opts.maxInputChars) > 0 ? Number(opts.maxInputChars) : 40000;
     this.ready = false;
     this._lastLoginOpen = 0; // 登录唤起去重：60s 内不重复弹登录页
+  }
+
+  /** 每次请求现读桥的随机 token：外部重启桥换了 token 也不会 401；读不到时才用静态配置值兜底。 */
+  currentToken() {
+    return readBridgeToken() || this.staticToken || 'deepseek-web-bridge-local';
   }
 
   providerInfo(provider) {
@@ -329,7 +335,7 @@ export class WebBridgeAdapter {
     try {
       await fetch(`http://127.0.0.1:${this.port}/login`, {
         method: 'POST',
-        headers: { authorization: 'Bearer ' + this.token },
+        headers: { authorization: 'Bearer ' + this.currentToken() },
       });
     } catch (e) {}
   }
@@ -382,7 +388,7 @@ export class WebBridgeAdapter {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          authorization: 'Bearer ' + this.token,
+          authorization: 'Bearer ' + this.currentToken(),
         },
         body: JSON.stringify(body),
         signal: options.signal,
@@ -433,7 +439,7 @@ export class WebBridgeAdapter {
 export function apply(ctx, config) {
   const cfg = config || {};
   const port = Number(cfg.port) || 8757;
-  const token = (cfg.token && String(cfg.token)) || readBridgeToken() || 'deepseek-web-bridge-local';
+  const token = readBridgeToken() || (cfg.token && String(cfg.token)) || 'deepseek-web-bridge-local';
   const autostart = cfg.autostart !== false;
   const spawnIfMissing = cfg.spawn !== false;
   const maxInputChars = Number(cfg.maxInputChars) > 0 ? Number(cfg.maxInputChars) : 40000;
