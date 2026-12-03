@@ -87,6 +87,32 @@ ok(/function isInjectedContext\(message\)/.test(pluginSrc), 'dsh-plugin/index.js
 ok(/const live = stripInjectedMessages\(messages\)/.test(pluginSrc), 'dsh-plugin/index.js checkInputSize 使用 stripInjectedMessages');
 ok(pluginSrc.includes('DS_BRIDGE_DROP_CTX'), 'dsh-plugin/index.js 支持 DS_BRIDGE_DROP_CTX=0 关过滤');
 
+/* ---------- 系统指令预算（0.2.4）---------- */
+console.log('== 系统指令预算（0.2.4）==');
+const GIANT = 'H'.repeat(239601) + 'TAILMARK';
+const giantMsgs = [{ role: 'system', content: [{ type: 'text', text: GIANT }] }, { role: 'user', content: '继续' }];
+const gap = adapter.appendPrompt(giantMsgs);
+ok(gap.length <= adapter.sysMaxChars() + 400, `appendPrompt 超长系统指令收窄到预算内（got ${gap.length}, budget ${adapter.sysMaxChars()}）`);
+ok(gap.includes('系统指令超长已截断'), 'appendPrompt 带可见截断标记');
+ok(gap.slice(7, 7 + 64) === GIANT.slice(0, 64), '系统指令头部保留');
+ok(gap.includes('TAILMARK'), '系统指令尾部保留');
+ok(gap.endsWith('继续'), '用户消息原样保留');
+ok(adapter.appendPrompt([{ role: 'system', content: 'be nice' }, { role: 'user', content: 'q' }]) === '【系统指令】\nbe nice\n\nq', '短系统指令原样');
+const savedM = process.env.DS_BRIDGE_SYS_MAX_CHARS;
+process.env.DS_BRIDGE_SYS_MAX_CHARS = '100';
+const smallWire = adapter.appendPrompt(giantMsgs);
+ok(smallWire.length < 300, `DS_BRIDGE_SYS_MAX_CHARS=100 生效（got ${smallWire.length}）`);
+if (savedM == null) delete process.env.DS_BRIDGE_SYS_MAX_CHARS; else process.env.DS_BRIDGE_SYS_MAX_CHARS = savedM;
+const savedZ = process.env.DS_BRIDGE_SYS;
+process.env.DS_BRIDGE_SYS = '0';
+ok(adapter.appendPrompt(giantMsgs) === '继续', 'DS_BRIDGE_SYS=0 完全不带系统指令');
+if (savedZ == null) delete process.env.DS_BRIDGE_SYS; else process.env.DS_BRIDGE_SYS = savedZ;
+ok(/const DEFAULT_SYS_MAX_CHARS = 16000;/.test(pluginSrc), 'dsh-plugin/index.js 有同一默认预算');
+ok(/function capSystemText\(text, max\)/.test(pluginSrc), 'dsh-plugin/index.js 有 capSystemText');
+ok(/capSystemText\(/.test(pluginSrc.slice(pluginSrc.indexOf('checkInputSize'))), 'dsh-plugin checkInputSize 应用预算');
+ok(/contentToText\(lastUser && lastUser.content\)/.test(pluginSrc), 'dsh-plugin checkInputSize 归一化数组 content');
+ok(/DS_BRIDGE_SYS_MAX_CHARS: String\(sysMaxChars\(\)\)/.test(pluginSrc), 'spawn env 传递系统指令预算');
+
 console.log('== src/runtime.js ==');
 const runtimeSrc = fs.readFileSync(path.join(ROOT, 'src/runtime.js'), 'utf8');
 ok(/stripInjectedMessages/.test(runtimeSrc), 'src/runtime.js 引用 stripInjectedMessages');

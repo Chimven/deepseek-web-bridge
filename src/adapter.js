@@ -18,6 +18,43 @@ function contentToText(content) {
   return content == null ? '' : String(content);
 }
 
+/* ---------------- 系统指令预算（0.2.4）----------------
+ * DSH 的 system prompt 不是写给网页端的：本机实测这条 239601 字，其中约 23.4 万字是
+ * 「Writing code for run_code」工具清单，而网页版单条输入上限约 4 万字——整段上屏只会
+ * 得到桥侧 input-too-large。这里按「头尾保留、中段截断」：头部承载人格/搜索策略/压缩
+ * 规则等关键段，尾部是最新事实，中间的工具清单对网页模型无意义。
+ * 调整：DS_BRIDGE_SYS_MAX_CHARS=<字数>（默认 16000）；DS_BRIDGE_SYS=0 表示完全不带系统指令。 */
+const DEFAULT_SYS_MAX_CHARS = 16000;
+
+function numEnv(name, dflt) {
+  const v = process.env[name];
+  if (v == null || v === '') return dflt;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : dflt;
+}
+
+/** 系统指令可用字数预算；0 表示完全不带系统指令。 */
+function sysMaxChars() {
+  if (process.env.DS_BRIDGE_SYS === '0') return 0;
+  return numEnv('DS_BRIDGE_SYS_MAX_CHARS', DEFAULT_SYS_MAX_CHARS);
+}
+
+/** 把过长文本收窄到 max 字：保留头部 headRatio、尾部其余，中间塞入可见截断标记。 */
+function capSystemText(text, max) {
+  const s = String(text == null ? '' : text);
+  const budget = Number(max);
+  if (!Number.isFinite(budget) || budget <= 0) return '';
+  if (s.length <= budget) return s;
+  const headRatio = numEnv('DS_BRIDGE_SYS_HEAD_RATIO', 0.7);
+  const ratio = headRatio > 0 && headRatio < 1 ? headRatio : 0.7;
+  const head = Math.max(1, Math.floor(budget * ratio));
+  const tail = Math.max(1, budget - head - 1);
+  const marker =
+    '\n……[系统指令超长已截断：原文 ' + s.length + ' 字 → 保留头部 ' + head + ' 字 + 尾部 ' + tail +
+    ' 字（网页版单条输入上限约 40000 字，DSH 工具清单对网页模型无意义）；完整指令见 DS_BRIDGE_SYS_MAX_CHARS]……\n';
+  return s.slice(0, head) + marker + s.slice(s.length - tail);
+}
+
 /* ---------------- DSH 内置上下文注入识别 ----------------
  * 三个内置插件会在每条请求消息尾部追加 user 角色的注入消息（解包 DSH 安装包后实证：
  *  - dsh-agent-loop/src/runtime-context.ts  → <system-reminder>…当前会话信息…</system-reminder>
@@ -83,11 +120,13 @@ function lastUserText(messages) {
 
 /* 系统指令拼接（与 serializeConversation 的【系统指令】段同源） */
 function systemText(messages) {
-  return messages
+  const joined = messages
     .filter((m) => m.role === 'system')
     .map((m) => contentToText(m.content))
     .filter(Boolean)
     .join('\n');
+  /* 网页版输入预算：超长系统指令按头尾截断，而不是整段发出去换一个 input-too-large */
+  return capSystemText(joined, sysMaxChars());
 }
 
 /* 追加模式冷启动 prompt：系统指令（若有）+ 末条用户消息。
@@ -226,6 +265,8 @@ module.exports = {
   serializeConversation,
   lastUserText,
   systemText,
+  capSystemText,
+  sysMaxChars,
   appendPrompt,
   conversationKey,
   isInjectedContext,

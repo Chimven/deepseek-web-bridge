@@ -17,7 +17,6 @@ const dist = path.join(root, 'dist');
 /* 白名单：目录或单文件（相对 root）。scripts 里只保留运营必需三个。 */
 const INCLUDE = [
   'README.md',
-  'docs/GUIDE.md',
   'LICENSE',
   'package.json',
   'package-lock.json',
@@ -36,15 +35,11 @@ const INCLUDE = [
   'dsh-plugin/package.json',
   'dsh-plugin/cordis.patch.yml',
   'dsh-plugin/icon.svg',
-  'dsh-plugin/README.md',
   'dsh-plugin/locale',
-  'dsh-plugin/docs',
   'tests/selftest.js',
   'tests/plugin-selftest.mjs',
   'tools/start-bridge.mjs',
   'tools/verify.mjs',
-  'tools/e2e-check.mjs',
-  'tools/test-input-limit.mjs',
   'tools/check-injection.mjs',
   'scripts/',
 ];
@@ -101,8 +96,8 @@ for (const f of files) {
   } catch (e) {
     continue; // 二进制/非 utf8
   }
-  /* 白名单：教程文档允许说明性提及这些路径，其余文件一命中即拒 */
-  const allowMention = ['docs/GUIDE.md'];
+  /* 不再设白名单：唯一文档 README.md 已通过脱敏扫描，其余文件一命中即拒 */
+  const allowMention = [];
   for (const { label, re } of BAD) {
     if (!re.test(txt)) continue;
     if (allowMention.includes(f)) continue;

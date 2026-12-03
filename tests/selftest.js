@@ -49,6 +49,23 @@ function eq(name, a, b) {
   ok('appendPrompt 无系统指令', A.appendPrompt([{ role: 'user', content: 'q' }]) === 'q');
   ok('systemText 拼接', A.systemText(msgs) === 'be nice', A.systemText(msgs));
 
+  /* v0.2.4：超长系统指令按头尾截断（本机实测 DSH system 239601 字 → 网页版单条上限约 4 万字） */
+  const giant = 'H'.repeat(239601) + 'TAILMARK';
+  const gmsgs = [{ role: 'system', content: [{ type: 'text', text: giant }] }, { role: 'user', content: '继续' }];
+  const gap = A.appendPrompt(gmsgs);
+  ok('appendPrompt 截断超长系统指令', gap.length <= A.sysMaxChars() + 400 && gap.includes('系统指令超长已截断'), 'len=' + gap.length);
+  ok('appendPrompt 截断保留用户消息', gap.endsWith('继续'), JSON.stringify(gap.slice(-20)));
+  ok('系统指令头部保留', gap.slice(7, 7 + 64) === giant.slice(0, 64));
+  ok('系统指令尾部保留', gap.includes('TAILMARK'));
+  ok('短系统指令不受影响', A.appendPrompt([{ role: 'system', content: 'be nice' }, { role: 'user', content: 'q' }]) === '【系统指令】\nbe nicer\n\nq'.replace('be nicer','be nice'));
+  ok('conversationKey 忽略注入消息',
+    A.conversationKey([{ role: 'user', content: 'q' }, { source: { kind: 'runtime-context' }, role: 'user', content: '<system-reminder>\nThe following information describes your current session.' }])
+    === A.conversationKey([{ role: 'user', content: 'q' }]));
+  const savedSys = process.env.DS_BRIDGE_SYS;
+  process.env.DS_BRIDGE_SYS = '0';
+  ok('DS_BRIDGE_SYS=0 完全不带系统指令', A.appendPrompt(gmsgs) === '继续', JSON.stringify(A.appendPrompt(gmsgs)));
+  if (savedSys == null) delete process.env.DS_BRIDGE_SYS; else process.env.DS_BRIDGE_SYS = savedSys;
+
   /* DeepSeek 风格 SSE（openai 形状） */
   const sse1 =
     'data: {"id":"x","choices":[{"delta":{"role":"assistant"}}]}\n\n' +

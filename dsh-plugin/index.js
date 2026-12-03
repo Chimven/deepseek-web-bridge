@@ -71,6 +71,52 @@ function stripInjectedMessages(messages) {
   return (messages || []).filter((m) => !isInjectedContext(m));
 }
 
+/* ---------------- 系统指令预算（0.2.4，与 src/adapter.js 同口径）----------------
+ * DSH 的 system prompt 不是写给网页端的：本机实测这条 239601 字（约 23.4 万字是
+ * 「Writing code for run_code」工具清单），网页版单条输入上限约 4 万字。整段上屏只会
+ * 得到桥侧 input-too-large，因此按「头尾保留、中段截断」：头部承载人格/搜索策略/压缩
+ * 规则，尾部是最新事实，中间工具清单对网页模型无意义。
+ * 调整：DS_BRIDGE_SYS_MAX_CHARS=<字数>（默认 16000）；DS_BRIDGE_SYS=0 表示完全不带系统指令。 */
+const DEFAULT_SYS_MAX_CHARS = 16000;
+
+function contentToText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((p) => (typeof p === 'string' ? p : p && (p.text || p.content || '')))
+      .filter(Boolean)
+      .join('');
+  }
+  return content == null ? '' : String(content);
+}
+
+function numEnv(name, dflt) {
+  const v = process.env[name];
+  if (v == null || v === '') return dflt;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : dflt;
+}
+
+function sysMaxChars() {
+  if (process.env.DS_BRIDGE_SYS === '0') return 0;
+  return numEnv('DS_BRIDGE_SYS_MAX_CHARS', DEFAULT_SYS_MAX_CHARS);
+}
+
+function capSystemText(text, max) {
+  const s = String(text == null ? '' : text);
+  const budget = Number(max);
+  if (!Number.isFinite(budget) || budget <= 0) return '';
+  if (s.length <= budget) return s;
+  const headRatio = numEnv('DS_BRIDGE_SYS_HEAD_RATIO', 0.7);
+  const ratio = headRatio > 0 && headRatio < 1 ? headRatio : 0.7;
+  const head = Math.max(1, Math.floor(budget * ratio));
+  const tail = Math.max(1, budget - head - 1);
+  const marker =
+    '\n……[系统指令超长已截断：原文 ' + s.length + ' 字 → 保留头部 ' + head + ' 字 + 尾部 ' + tail +
+    ' 字（网页版单条输入上限约 40000 字，DSH 工具清单对网页模型无意义）；完整指令见 DS_BRIDGE_SYS_MAX_CHARS]……\n';
+  return s.slice(0, head) + marker + s.slice(s.length - tail);
+}
+
 /* ---------------- 小工具 ---------------- */
 
 function logger(ctx, level, ...args) {
@@ -230,7 +276,7 @@ function waitHealth(port, timeoutMs) {
 }
 
 async function startBridge(ctx, opts) {
-  const { port, token } = opts;
+  const { port, token, windowMode, maxInputChars } = opts;
   const { main, candidates } = bridgeCandidates();
   if (!candidates.length || !fs.existsSync(main)) {
     throw new Error(
@@ -242,6 +288,7 @@ async function startBridge(ctx, opts) {
     DS_BRIDGE_TOKEN: token,
     DS_BRIDGE_WINDOW: windowMode,
     DS_BRIDGE_MAX_INPUT_CHARS: String(maxInputChars),
+    DS_BRIDGE_SYS_MAX_CHARS: String(sysMaxChars()),
   });
   // 关掉 ELECTRON_RUN_AS_NODE：DSH 自身/其子进程普遍带着这个变量（值为 '1'），
   // 不删掉会让 electron.exe 退化成纯 Node，导致 require('electron').app 为空、
@@ -390,12 +437,17 @@ export class WebBridgeAdapter {
    * 口径=实际上网页端的那条消息：系统指令 + 末条用户消息（append 模式，0.2.2 起）。
    * 久远历史不再重发——由网页端会话承载，因此不计入本上限。
    * DSH 内置注入（runtime-context/time-context/model-selection，0.2.3 起）同样不计入：
-   * 它们只出现在 DSH 请求消息里、永远不会发去网页端（桥侧同口径过滤）。 */
+   * 它们只出现在 DSH 请求消息里、永远不会发去网页端（桥侧同口径过滤）。
+   * 系统指令按同一预算截断后计入口径（0.2.4 起，DS_BRIDGE_SYS_MAX_CHARS 默认 16000）：
+   * 更长也不会误报，因为发去网页端的就是这条截断后的文本。 */
   checkInputSize(messages) {
     const live = stripInjectedMessages(messages);
-    const sys = live.filter((m) => m && m.role === 'system').map((m) => String((m && m.content) || ''));
+    const sys = capSystemText(
+      live.filter((m) => m && m.role === 'system').map((m) => contentToText(m && m.content)).filter(Boolean).join('\n'),
+      sysMaxChars()
+    );
     const lastUser = [...live].reverse().find((m) => m && m.role === 'user');
-    const wire = (sys.length ? sys.join('\n') + '\n' : '') + String((lastUser && lastUser.content) || '');
+    const wire = (sys ? sys + '\n' : '') + contentToText(lastUser && lastUser.content);
     const chars = wire.length;
     if (this.maxInputChars > 0 && chars > this.maxInputChars) {
       const est = Math.round(chars / 1.3);
@@ -517,7 +569,7 @@ export function apply(ctx, config) {
         logger(ctx, 'warn', 'spawn=false，适配器保持待命（请自行启动桥 App）');
         return;
       }
-      child = await startBridge(ctx, { port, token });
+      child = await startBridge(ctx, { port, token, windowMode, maxInputChars });
       const st = await waitHealth(port, 120000);
       if (!st) throw new Error('桥 App 启动超时（120s 无 /health 响应）');
       adapter.ready = true;
