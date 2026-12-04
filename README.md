@@ -1199,7 +1199,7 @@ node src/app.js      # 手动起桥
 发布产物只经 `npm run release:pack` 生成（打 `dist/deepseek-web-bridge-<版本>.zip`），
 流程见下方工具表里的 `pack-release.mjs`；三道闸一条都别省：
 
-1. **白名单**：只有 `INCLUDE` 列出的 27 个文件会进包，多一个都不行；
+1. **白名单**：只有 `INCLUDE` 列出的 26 项（目录会展开）会进包，实测 25 个文件，多一个都不行；
 2. **机器残留扫描**：打包前把过渡补丁/临时产物（`.merge/`、`history/`、`.tmp*`、`*.bak*`、`*.orig*`、`*.rej*`）筛掉；
 3. **机器路径脱敏**：扫描打包文件里是否出现 `你`、用户名目录、反斜杠绝对路径等机器专属痕迹。
 
@@ -1228,7 +1228,7 @@ node src/app.js      # Node ≥ 18，依赖已内置，无需 npm install
 
 | 脚本 | 作用 | 还在维护吗 |
 | --- | --- | --- |
-| `tools/pack-release.mjs` | 打 zip：白名单过滤 + 临时 staging + Compress-Archive + 机器路径巡检 | 是 |
+| `tools/pack-release.mjs` | 打 zip：白名单过滤 + 自写 zip 写入器（deflate + 中央目录，条目一律正斜杠）+ 机器路径巡检 | 是 |
 | `tools/verify.mjs` | 端到端校验：桥侧 SSE + 页面侧 wire = scroll-hot spot | 是 |
 | `tools/check-injection.mjs` | `DS_BRIDGE_DROP_CTX` 过滤的 16 个正/反样本 | 是 |
 | `tools/dbg-frames.mjs` | completion SSE 帧结构转储 + SSE 历史回放（`FILE=<file>`） | 是 |
@@ -1243,7 +1243,7 @@ node src/app.js      # Node ≥ 18，依赖已内置，无需 npm install
 
 1. 本 README 里所有提示当前版本号的地方（徽章、版本表、脚注）；
 2. `tools/pack-release.mjs` 的 `INCLUDE`（新增文件必须手动进白名单，否则静默漏发）；
-3. `npm run release:pack` 前确认 `dist/` 已清空（旧包会污染新包内容校验）。
+3. `npm run release:pack` 会自动清空 `dist/` 再重建，不用手动删旧包。
 
 ---
 
