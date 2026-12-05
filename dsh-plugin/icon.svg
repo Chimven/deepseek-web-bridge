@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" width="200" height="120" fill="none">
-  <!-- 矩形画布，图形居中留边；A 半圆保证弧线切线连续 -->
-  <g transform="translate(2,12)" stroke="#808080" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" fill="none">
+  <!-- 方形画布：DSH 图标槽是方的，非方形画布会被拉伸/裁边。图形整体居中、四边留白等距 -->
+  <g transform="translate(16,60)" stroke="#808080" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none">
     <!-- 左上环：中心 y=28 -->
     <path d="M 36 6 H 84 A 22 22 0 0 1 84 50 H 36 A 22 22 0 0 1 36 6 Z"/>
     <!-- 右下环：中心 y=52，再靠近一点 -->
