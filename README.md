@@ -103,8 +103,11 @@
 ## 3.1 快速开始（三分钟）
 
 ```bash
-git clone <本仓库地址> && cd deepseek-web-bridge
+git clone https://github.com/Chimven/deepseek-web-bridge.git && cd deepseek-web-bridge
 node src/app.js            # 拉起真 Chrome + 起本地桥（零依赖，不需要 npm install）
+
+> 仓库地址就是本页顶部 `repository.url` 指向的那个（两个 package.json 里也是它）。
+> 不想 clone 也可以：解压 `dist/deepseek-web-bridge-0.3.0.zip` 得到同样目录，`node src/app.js` 一样能跑。
 ```
 
 1. 在弹出的 Chrome 里登录一次 DeepSeek（登录态落在 `.data/profile`，之后无需再登录）。
